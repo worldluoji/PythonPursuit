@@ -1,12 +1,9 @@
 import os
-from typing import Optional, Dict, Any
+from typing import Optional, Dict
 from openpyxl import load_workbook
-from openpyxl.utils import get_column_letter
 from docx import Document
-from docx.table import Table, _Cell
-from docx.oxml.ns import qn
-from docx.oxml import parse_xml
-import re
+from docx.shared import Cm
+from docx.table import Table
 
 
 class ExcelToWordTable:
@@ -47,34 +44,43 @@ class ExcelToWordTable:
         Returns:
             list: 二维列表的表格数据
         """
+        if start_row < 1 or start_col < 1:
+            raise ValueError("start_row 和 start_col 必须大于等于 1")
+        if end_row is not None and end_row < start_row:
+            raise ValueError("end_row 不能小于 start_row")
+        if end_col is not None and end_col < start_col:
+            raise ValueError("end_col 不能小于 start_col")
+
         # 加载Excel工作簿
         wb = load_workbook(self.excel_path, data_only=True)  # data_only=True获取计算后的值
-        
-        # 获取工作表
-        if sheet_name:
-            ws = wb[sheet_name]
-        else:
-            ws = wb.active
-        
-        # 确定读取范围
-        max_row = end_row if end_row else ws.max_row
-        max_col = end_col if end_col else ws.max_column
-        
-        # 确保范围有效
-        if start_row > max_row or start_col > max_col:
-            return []
-        
-        # 读取数据
-        table_data = []
-        for row in ws.iter_rows(min_row=start_row, max_row=max_row,
-                               min_col=start_col, max_col=max_col,
-                               values_only=True):
-            # 将None转换为空字符串
-            row_data = ["" if cell is None else str(cell) for cell in row]
-            table_data.append(row_data)
-        
-        wb.close()
-        return table_data
+        try:
+            # 获取工作表
+            if sheet_name:
+                if sheet_name not in wb.sheetnames:
+                    raise ValueError(f"工作表不存在: {sheet_name}")
+                ws = wb[sheet_name]
+            else:
+                ws = wb.active
+
+            # 确定读取范围
+            max_row = end_row if end_row is not None else ws.max_row
+            max_col = end_col if end_col is not None else ws.max_column
+
+            # 确保范围有效
+            if start_row > max_row or start_col > max_col:
+                return []
+
+            # 读取数据
+            table_data = []
+            for row in ws.iter_rows(min_row=start_row, max_row=max_row,
+                                   min_col=start_col, max_col=max_col,
+                                   values_only=True):
+                # 将None转换为空字符串
+                row_data = ["" if cell is None else str(cell) for cell in row]
+                table_data.append(row_data)
+            return table_data
+        finally:
+            wb.close()
     
     def create_word_document(self, template_path: Optional[str] = None):
         """
@@ -126,45 +132,42 @@ class ExcelToWordTable:
         if not table_data:
             print("警告: 表格数据为空")
             return
-        
+
         # 在文档中搜索占位符
         found = False
         for paragraph in self.word_doc.paragraphs:
             if placeholder in paragraph.text:
                 found = True
-                # 创建表格
-                rows = len(table_data)
-                cols = len(table_data[0]) if rows > 0 else 0
-                
                 # 在段落前插入表格
-                table = self.word_doc.add_table(rows=rows, cols=cols, style=table_style)
-                
-                # 填充表格数据
-                for i, row_data in enumerate(table_data):
-                    for j, cell_data in enumerate(row_data):
-                        cell = table.cell(i, j)
-                        cell.text = str(cell_data)
-                
-                # 自动调整列宽
-                if auto_adjust_columns:
-                    self._auto_adjust_column_width(table)
-                
-                # 替换占位符
-                paragraph.text = paragraph.text.replace(placeholder, "")
-                
-                # 将表格移动到占位符位置
+                table = self._create_table(table_data, auto_adjust_columns, table_style)
                 paragraph._p.addprevious(table._tbl)
-                
-                # 删除原始空段落
-                if paragraph.text.strip() == "":
+
+                # 替换占位符（移除占位符文本，保留段落样式）
+                remaining_text = paragraph.text.replace(placeholder, "")
+                if remaining_text.strip():
+                    paragraph.text = remaining_text
+                else:
                     paragraph._p.getparent().remove(paragraph._p)
-                
                 break
-        
+
         if not found:
             # 如果没有找到占位符，在文档末尾添加表格
             print(f"未找到占位符 '{placeholder}'，表格将添加到文档末尾")
             self.add_table_to_end(table_data, auto_adjust_columns, table_style)
+
+    def _create_table(self, table_data: list, auto_adjust_columns: bool = True,
+                      table_style: Optional[str] = "Table Grid") -> Table:
+        """根据二维数据创建表格，兼容不等长行。"""
+        rows = len(table_data)
+        cols = max((len(row) for row in table_data), default=0)
+        table = self.word_doc.add_table(rows=rows, cols=cols, style=table_style)
+        for i, row_data in enumerate(table_data):
+            for j in range(cols):
+                cell_data = row_data[j] if j < len(row_data) else ""
+                table.cell(i, j).text = "" if cell_data is None else str(cell_data)
+        if auto_adjust_columns:
+            self._auto_adjust_column_width(table)
+        return table
     
     def _auto_adjust_column_width(self, table: Table):
         """自动调整列宽"""
@@ -178,12 +181,11 @@ class ExcelToWordTable:
                 if text_length > col_widths[j]:
                     col_widths[j] = text_length
         
-        # 设置列宽（这里使用相对单位）
+        # 设置列宽（简单估算）
         for j, width in enumerate(col_widths):
-            # 转换为厘米（简单估算）
-            width_cm = min(width * 0.3, 8)  # 最大8cm
+            width_cm = min(max(width * 0.3, 1.0), 8.0)  # 1~8cm
             for cell in table.columns[j].cells:
-                cell.width = width_cm
+                cell.width = Cm(width_cm)
     
     def add_table_to_end(self, table_data: list, 
                         auto_adjust_columns: bool = True,
@@ -198,22 +200,7 @@ class ExcelToWordTable:
         """
         if not table_data:
             return
-        
-        rows = len(table_data)
-        cols = len(table_data[0]) if rows > 0 else 0
-        
-        # 添加表格
-        table = self.word_doc.add_table(rows=rows, cols=cols, style=table_style)
-        
-        # 填充数据
-        for i, row_data in enumerate(table_data):
-            for j, cell_data in enumerate(row_data):
-                cell = table.cell(i, j)
-                cell.text = str(cell_data)
-        
-        # 自动调整列宽
-        if auto_adjust_columns:
-            self._auto_adjust_column_width(table)
+        self._create_table(table_data, auto_adjust_columns, table_style)
     
     def replace_multiple_placeholders(self, placeholder_data_dict: Dict[str, list],
                                      auto_adjust_columns: bool = True,
