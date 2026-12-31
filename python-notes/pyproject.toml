@@ -1,0 +1,10 @@
+[project]
+name = "python-notes"
+version = "0.1.0"
+description = "Personal Python notes and runnable examples"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "memory-profiler>=0.61.0",
+    "psutil>=7.1.3",
+]
