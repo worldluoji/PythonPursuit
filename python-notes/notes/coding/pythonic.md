@@ -1,5 +1,7 @@
 # pythonic
 
+> 适用版本：Python 3.13 | 最后整理：2026-12
+
 ## 1. 变量交换
 Bad
 ```python
@@ -13,16 +15,17 @@ Pythonic
 a,b = b,a
 ```
 
-## 2.  列表推导
+## 2. 列表推导
 Bad
 ```python
 my_list = []
 for i in range(10):
-    my_list.append(i*2)
-Pythonic
+    my_list.append(i * 2)
 ```
+
+Pythonic
 ```python
-my_list = [i*2 for i in range(10)]
+my_list = [i * 2 for i in range(10)]
 ```
 
 ## 3.  单行表达式
@@ -36,7 +39,7 @@ print('one'); print('two')
 
 if x == 1: print('one')
 
-if <complex comparison> and <other complex comparison>:
+if x > 0 and x < 10:
     # do something
 ```
 
@@ -48,8 +51,8 @@ print('two')
 if x == 1:
     print('one')
 
-cond1 = <complex comparison>
-cond2 = <other complex comparison>
+cond1 = x > 0
+cond2 = x < 10
 if cond1 and cond2:
     # do something
 ```
@@ -115,7 +118,7 @@ if attr is None:
 ```
 
 ## 8. 访问字典元素
-Bad
+Bad（Python 2 写法）
 ```python
 d = {'hello': 'world'}
 if d.has_key('hello'):
@@ -128,13 +131,13 @@ Pythonic
 ```python
 d = {'hello': 'world'}
 
-print(d.get('hello', 'default_value')) # prints 'world'
-print(d.get('thingy', 'default_value')) # prints 'default_value'
+print(d.get('hello', 'default_value'))  # prints 'world'
+print(d.get('thingy', 'default_value'))  # prints 'default_value'
 ```
 Or:
 ```python
 if 'hello' in d:
-    print d['hello']
+    print(d['hello'])
 ```
 
 ## 9. 操作列表
@@ -177,14 +180,14 @@ Bad
 ```python
 f = open('file.txt')
 a = f.read()
-print a
+print(a)
 f.close()
 ```
 Pythonic
 ```python
 with open('file.txt', 'r', encoding='utf-8') as f:
     for line in f:
-        print line
+        print(line, end='')
 ```
 这里需要注意，使用open()函数，file.txt文件需要在当前执行文件所在的目录。否则我们应该用os.path.join() 用于安全地拼接路径。
 
@@ -193,7 +196,7 @@ Bad
 ```python
 my_very_big_string = """For a long time I used to go to bed early. Sometimes, \
     when I had put out my candle, my eyes would close so quickly that I had not even \
-    time to say “I’m going to sleep.”"""
+    time to say "I'm going to sleep.""""
 
 from some.deep.module.inside.a.module import a_nice_function, another_nice_function, \
     yet_another_nice_function
@@ -204,7 +207,7 @@ Pythonic
 my_very_big_string = (
     "For a long time I used to go to bed early. Sometimes, "
     "when I had put out my candle, my eyes would close so quickly "
-    "that I had not even time to say “I’m going to sleep.”"
+    "that I had not even time to say "I'm going to sleep.""
 )
 
 from some.deep.module.inside.a.module import (

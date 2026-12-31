@@ -21,6 +21,9 @@ This repository is a personal Python knowledge base for advanced topics, runtime
 
 - Prefer concise, accurate notes explaining mechanisms and trade-offs over generated boilerplate.
 - Do not add basic syntax tutorials (lists, dicts, loops, lambdas, etc.).
-- When editing a note that has a related example, keep them consistent and update the README index if files move.
-- Mark third-party framework notes with the tested dependency versions when possible.
+- Use lowercase English kebab-case file names for notes and snake_case for example scripts.
+- Keep a metadata line below each note's H1, e.g. `> 适用版本：Python 3.13 / ... | 最后整理：2026-12`.
+- When editing a note that has a related example, keep them consistent and update `README.md`, `notes/curriculum.md`, and `examples/README.md` if files move.
+- Mark third-party framework notes with the tested dependency versions (e.g. FastAPI 0.115+, Pydantic 2.x, SQLAlchemy 2.x).
 - Avoid committing caches, generated files, temporary outputs, or sample data unless required by an example.
+- Before committing, check Markdown code fences/quotes, relative links, and `python -m compileall examples`.
