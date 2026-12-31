@@ -1,7 +1,7 @@
 {
     "strings": ["abc: .*\\|.*"],
     "directories": [
-        "./test"
+        "."
     ],
     "ignore_dirs": [".git", "__pycache__", "node_modules", "dist", "build"]
 }
